@@ -308,3 +308,6 @@ Default Store ID: `00000000-0000-0000-0000-000000000001` (single-tenant)
 - Migration 049 adds database stock bounds after the matching API is deployed. Its NOT VALID constraints preserve legacy rows but reject invalid new/updated rows. Existing discrepancies require a reviewed physical-count reconciliation; never silently cap or guess them.
 - Rollout order: explicitly authorized migration 048, matching API deployment, then explicitly authorized migration 049. Migration 047 remains the cancellation prerequisite. These migrations do not backfill orders, payments or stock.
 - Verify `test-stock-integrity.cjs`, `test-order-return-adjustments.cjs`, cancellation/report regressions and the build/lint checks. Set `PGLITE_PATH` for disposable SQL tests. `test-stock-concurrency.py` additionally checks separate PostgreSQL connections against a dedicated local `stock_test` cluster; never point tests at live services.
+
+### Barcode label printing
+- Use the fitted Code 128 renderer for 32 × 20 mm thermal and A4 costume labels. Preserve the quiet zones and fail the whole batch before opening print if any selected barcode cannot be rendered.

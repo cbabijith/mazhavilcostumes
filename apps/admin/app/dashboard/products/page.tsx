@@ -53,7 +53,6 @@ import {
   downloadBarcode,
   downloadMultipleBarcodes,
   printBarcode,
-  printBarcodeSingleSheet,
   bulkPrintBarcodes,
   bulkPrintBarcodesSingleSheet,
   LABEL_SIZES,
@@ -363,8 +362,8 @@ function ProductsContent() {
         showSuccess("Print Ready", `Sending ${list.length} barcodes to print (${LABEL_SIZES[selectedLabelSize].label})`);
       }
       setShowPrintModal(false);
-    } catch {
-      showError("Print Error", "Failed to generate barcode sheets for printing");
+    } catch (error) {
+      showError("Print Error", error instanceof Error ? error.message : "Failed to generate barcode sheets for printing");
     } finally {
       setPrintingBarcodes(false);
     }
@@ -719,7 +718,13 @@ function ProductsContent() {
                                 variant="ghost"
                                 size="icon"
                                 className="w-8 h-8 text-slate-400 hover:text-slate-900"
-                                onClick={() => product.barcode ? printBarcode(product.barcode, product.name) : undefined}
+                                onClick={() => {
+                                  if (product.barcode) {
+                                    void printBarcode(product.barcode, product.name).catch(() =>
+                                      showError("Print Error", "Failed to generate barcode for printing"),
+                                    );
+                                  }
+                                }}
                                 title="Print Barcode"
                               >
                                 <Printer className="w-4 h-4" />

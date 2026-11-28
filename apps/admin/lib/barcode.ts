@@ -164,7 +164,7 @@ export async function printBarcode(
     iframeDoc.write(`
       <html>
         <head>
-          <title>Print Barcode - ${barcode}</title>
+          <title>Print Barcode</title>
           <style>
             @page {
               margin: 0;
@@ -206,7 +206,7 @@ export async function printBarcode(
     iframeDoc.close();
   } catch (error) {
     console.error('Error printing barcode:', error);
-    throw new Error('Failed to print barcode');
+    throw error;
   }
 }
 
@@ -309,7 +309,7 @@ export const LABEL_SIZES: Record<LabelSizeKey, LabelSize> = {
 
 /**
  * Generate barcode and open print dialog (single sheet for roller printer).
- * Optimized for TSC TTP-244 Pro (203 DPI) with high-DPI rendering, 13mm barcode
+ * Optimized for TSC TTP-244 Pro (203 DPI) with high-DPI rendering, a 9 mm barcode
  * height, bold 10pt font, and minimal margins.
  */
 export async function printBarcodeSingleSheet(
@@ -338,7 +338,7 @@ export async function printBarcodeSingleSheet(
     iframeDoc.write(`
       <html>
         <head>
-          <title>Print Barcode - ${barcode}</title>
+          <title>Print Barcode</title>
           <style>
             @page {
               margin: 0;
@@ -375,7 +375,7 @@ export async function printBarcodeSingleSheet(
     iframeDoc.close();
   } catch (error) {
     console.error('Error printing barcode:', error);
-    throw new Error('Failed to print barcode');
+    throw error;
   }
 }
 
@@ -399,7 +399,8 @@ export async function bulkPrintBarcodesSingleSheet(
       const url = await renderBarcodeLabelForPrinter(product.barcode, product.name, labelWidth_mm, labelHeight_mm);
       dataUrls.push(url);
     } catch (err) {
-      console.error(`Failed to generate barcode for ${product.barcode}:`, err);
+      const reason = err instanceof Error ? err.message : 'Invalid barcode value.';
+      throw new Error(`Could not print "${product.name}" (${product.barcode}). ${reason}`);
     }
   }
 
@@ -535,12 +536,12 @@ async function renderBarcodeLabel(
 
 /**
  * Render a barcode label optimized for thermal printers (e.g., TSC TTP-244 Pro, 203 DPI).
- * Uses 3× supersampling for crisp output, with proper barcode height (13mm),
+ * Uses 3× supersampling for crisp output, with a 9 mm barcode height,
  * bold 10pt font, minimal margins, and centered layout.
  *
  * Layout (top to bottom):
  *   Product Name (bold, 10pt, centered)
- *   Barcode bars (13mm height, Code 128, centered)
+ *   Barcode bars (9 mm height, Code 128, centered)
  *   Barcode value (bold, 10pt, centered)
  */
 async function renderBarcodeLabelForPrinter(
@@ -558,7 +559,6 @@ async function renderBarcodeLabelForPrinter(
 
   // Barcode: 9mm height (fits within 20mm label with margins and text)
   const barcodeHeight_mm = 9;
-  const barWidth = 1.5;
 
   // Font: 11pt bold (1pt = 0.3528mm → ~3.88mm) - fits better
   const fontPt = 11;
@@ -573,32 +573,28 @@ async function renderBarcodeLabelForPrinter(
   const marginPx = Math.round(margin_mm * pxPerMm) * scale;
   const gapPx = Math.round(0.2 * pxPerMm) * scale;
 
-  // Generate barcode bars only (we draw the value text ourselves for better font control)
+  // Measure the encoded symbol at one pixel per module, then choose a
+  // whole number of printer dots per module and reserve both quiet zones.
   const barcodeCanvas = document.createElement('canvas');
   JsBarcode(barcodeCanvas, barcode, {
-    width: barWidth * scale,
+    width: 1,
     height: barcodeHeightPx,
     format: 'CODE128',
     displayValue: false,
     margin: 0,
   });
 
-  // Add left/right padding to barcode canvas for side margins
-  const sidePaddingPx = Math.round(1.5 * pxPerMm) * scale; // 1.5mm side padding
-  const paddedBarcodeCanvas = document.createElement('canvas');
-  const paddedCtx = paddedBarcodeCanvas.getContext('2d');
-  if (!paddedCtx) throw new Error('Could not get canvas context');
-  
-  paddedBarcodeCanvas.width = barcodeCanvas.width + sidePaddingPx * 2;
-  paddedBarcodeCanvas.height = barcodeCanvas.height;
-  
-  paddedCtx.fillStyle = '#ffffff';
-  paddedCtx.fillRect(0, 0, paddedBarcodeCanvas.width, paddedBarcodeCanvas.height);
-  paddedCtx.drawImage(barcodeCanvas, sidePaddingPx, 0);
-
-  // Final canvas at exact label resolution (no browser scaling needed)
-  const labelWidthPx = Math.round(labelWidth_mm * pxPerMm) * scale;
+  const quietZoneModules = 10;
+  const labelWidthDots = Math.round(labelWidth_mm * pxPerMm);
+  const labelWidthPx = labelWidthDots * scale;
   const labelHeightPx = Math.round(labelHeight_mm * pxPerMm) * scale;
+  const dotsPerModule = Math.min(2, Math.floor(
+    (labelWidthDots - 2 * marginPx / scale) / (barcodeCanvas.width + 2 * quietZoneModules),
+  ));
+  if (dotsPerModule < 1) {
+    throw new Error('Barcode is too wide for this label. Choose a larger label size.');
+  }
+  const barcodeWidthPx = barcodeCanvas.width * dotsPerModule * scale;
 
   const finalCanvas = document.createElement('canvas');
   const ctx = finalCanvas.getContext('2d');
@@ -628,18 +624,19 @@ async function renderBarcodeLabelForPrinter(
   }
 
   let currentY = startY;
-  ctx.fillText(displayName, finalCanvas.width / 2, currentY);
+  ctx.fillText(displayName, finalCanvas.width / 2, currentY, labelWidthPx - 2 * marginPx);
   currentY += fontSizePx + gapPx;
 
   // 2. Barcode bars (centered horizontally)
-  const barcodeX = Math.max(0, (finalCanvas.width - paddedBarcodeCanvas.width) / 2);
-  ctx.drawImage(paddedBarcodeCanvas, barcodeX, currentY);
-  currentY += paddedBarcodeCanvas.height + gapPx;
+  const barcodeX = Math.floor((labelWidthPx - barcodeWidthPx) / (2 * scale)) * scale;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(barcodeCanvas, barcodeX, currentY, barcodeWidthPx, barcodeHeightPx);
+  currentY += barcodeHeightPx + gapPx;
 
   // 3. Barcode value (bold, centered, below bars)
   ctx.font = `bold ${fontSizePx}px Arial, sans-serif`;
   ctx.textBaseline = 'top';
-  ctx.fillText(barcode, finalCanvas.width / 2, currentY);
+  ctx.fillText(barcode, finalCanvas.width / 2, currentY, labelWidthPx - 2 * marginPx);
 
   return finalCanvas.toDataURL('image/png');
 }
@@ -673,10 +670,13 @@ export async function bulkPrintBarcodes(
   const dataUrls: string[] = [];
   for (const product of products) {
     try {
-      const url = await renderBarcodeLabel(product.barcode, product.name, rp.barWidth, rp.barHeight, rp.fontSize);
+      const url = sizeKey === 'costume-label'
+        ? await renderBarcodeLabelForPrinter(product.barcode, product.name, size.width_mm, size.height_mm)
+        : await renderBarcodeLabel(product.barcode, product.name, rp.barWidth, rp.barHeight, rp.fontSize);
       dataUrls.push(url);
     } catch (err) {
-      console.error(`Failed to generate barcode for ${product.barcode}:`, err);
+      const reason = err instanceof Error ? err.message : 'Invalid barcode value.';
+      throw new Error(`Could not print "${product.name}" (${product.barcode}). ${reason}`);
     }
   }
 

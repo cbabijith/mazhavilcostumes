@@ -70,7 +70,7 @@ export default function ProductDetailPage() {
   const productId = params.id as string;
   const { product, isLoading } = useProduct(productId);
   const deleteProduct = useDeleteProduct();
-  const { showSuccess, user } = useAppStore();
+  const { showSuccess, showError, user } = useAppStore();
   const canEdit = user?.role === 'admin' || user?.role === 'super_admin';
   const isAdmin = ['admin', 'super_admin', 'owner'].includes(user?.role || '');
 
@@ -230,7 +230,13 @@ export default function ProductDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => printBarcode(product.barcode!, product.name)}
+                onClick={() => {
+                  if (product.barcode) {
+                    void printBarcode(product.barcode, product.name).catch(() =>
+                      showError("Print Error", "Failed to generate barcode for printing"),
+                    );
+                  }
+                }}
                 className="gap-2 border-slate-200 text-slate-600 hover:text-slate-900 bg-white"
               >
                 <Printer className="h-4 w-4" />
