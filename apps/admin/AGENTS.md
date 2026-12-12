@@ -6,6 +6,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Recent Updates
 
+## Invoice item discounts
+- Deposit and final invoice PDFs show the discount per set, rate after discount and net line total for each item. Order and return settlement discounts appear in the totals block.
+
 ## November 14, 2026 - Restore manual return late fees
 - Keep the Extra Late Fee input visible beside Discount for ongoing, in-use, partial and flagged returns. It is an additional draft, not an automatic overdue charge or a collected payment.
 - Show the saved plus new fee in preview/receipt, submit the absolute `late_fee` through the existing return hook, and clear new fee/discount inputs only on success. Preserve drafts on failure; later partial returns must not apply them twice.

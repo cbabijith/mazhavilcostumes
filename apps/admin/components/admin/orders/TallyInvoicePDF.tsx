@@ -26,9 +26,8 @@ export interface InvoiceItem {
   amount: number;
   gstRate?: number;
   gstAmount?: number;
-  discount?: number;
-  discountType?: string;
-  discountTotal?: number;
+  discountPerSet: number;
+  discountedRate: number;
 }
 
 export interface InvoicePayment {
@@ -72,7 +71,6 @@ export interface TallyInvoiceProps {
 
   subtotal: number;
   gstAmount: number;
-  discount: number;
   lateFee: number;
   damageCharges: number;
   securityDeposit: number;
@@ -82,7 +80,6 @@ export interface TallyInvoiceProps {
   balanceDue: number;
 
   // New detailed breakdowns
-  itemDiscountsTotal?: number;
   orderDiscount?: number;
   returnDiscount?: number;
   initialLateFee?: number;
@@ -249,10 +246,9 @@ const s = StyleSheet.create({
 
   // Column widths — Description gets the lion's share
   colSno:  { width: '6%',  textAlign: 'center' as const, borderRight: THIN, paddingVertical: 4, paddingHorizontal: 3, fontSize: 8 },
-  colDesc: { width: '44%', textAlign: 'left' as const,   borderRight: THIN, paddingVertical: 4, paddingHorizontal: 6, fontSize: 8 },
+  colDesc: { width: '28%', textAlign: 'left' as const,   borderRight: THIN, paddingVertical: 4, paddingHorizontal: 6, fontSize: 8 },
   colQty:  { width: '8%',  textAlign: 'center' as const, borderRight: THIN, paddingVertical: 4, paddingHorizontal: 3, fontSize: 8 },
   colRate: { width: '13%', textAlign: 'right' as const,  borderRight: THIN, paddingVertical: 4, paddingHorizontal: 6, fontSize: 8 },
-  colGst:  { width: '10%', textAlign: 'right' as const,  borderRight: THIN, paddingVertical: 4, paddingHorizontal: 4, fontSize: 8 },
   colAmt:  { width: '19%', textAlign: 'right' as const,  paddingVertical: 4, paddingHorizontal: 6, fontSize: 8 },
 
   thText: { fontFamily: 'Helvetica-Bold', fontSize: 9 },
@@ -274,7 +270,6 @@ const s = StyleSheet.create({
     borderBottom: BORDER,
     backgroundColor: '#f5f5f5',
   },
-  // Label takes 81% (= 6+52+8+15 = colSno+colDesc+colQty+colRate)
   // Value takes 19% (= colAmt) — perfect right-alignment with Amount column
   totalLabel: {
     width: '81%',
@@ -372,12 +367,6 @@ const s = StyleSheet.create({
     fontFamily: 'Helvetica',
     textAlign: 'center' as const,
   },
-  itemSubText: {
-    fontSize: 7,
-    fontFamily: 'Helvetica-Oblique',
-    color: '#444',
-    marginTop: 1,
-  },
   eoe: {
     fontSize: 7,
     textAlign: 'right' as const,
@@ -394,22 +383,12 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
     buyerName, buyerPhone, buyerAltPhone, buyerEmail, buyerAddress,
     rentalStart, rentalEnd, eventDate,
     items,
-    subtotal, gstAmount, discount, lateFee, damageCharges, securityDeposit,
+    lateFee, damageCharges, securityDeposit,
     totalAmount, totalPaid, advancePaid, balanceDue,
-    itemDiscountsTotal, orderDiscount, returnDiscount,
+    orderDiscount, returnDiscount,
     initialLateFee, additionalLateFee, damageChargesBreakdown, paymentsList,
     termsAndConditions, authorizedSignature,
   } = props;
-
-  // Presentation only: retain GST data and amounts, but hide the item-table column.
-  const showGstColumn = false;
-
-  const colSnoStyle = s.colSno;
-  const colDescStyle = showGstColumn ? s.colDesc : { ...s.colDesc, width: '52%' };
-  const colQtyStyle = s.colQty;
-  const colRateStyle = showGstColumn ? s.colRate : { ...s.colRate, width: '15%' };
-  const colGstStyle = s.colGst;
-  const colAmtStyle = s.colAmt;
 
   return (
     <Document>
@@ -470,63 +449,32 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
 
           {/* ── Items Table Header ── */}
           <View style={s.tableHeader}>
-            <Text style={{ ...colSnoStyle, ...s.thText }}>S.No</Text>
-            <Text style={{ ...colDescStyle, ...s.thText }}>Description of Goods</Text>
-            <Text style={{ ...colQtyStyle, ...s.thText }}>Qty</Text>
-            <Text style={{ ...colRateStyle, ...s.thText }}>Rate</Text>
-            {showGstColumn ? <Text style={{ ...colGstStyle, ...s.thText }}>GST</Text> : null}
-            <Text style={{ ...colAmtStyle, ...s.thText }}>Amount</Text>
+            <Text style={{ ...s.colSno, ...s.thText }}>S.No</Text>
+            <Text style={{ ...s.colDesc, ...s.thText }}>Description of Goods</Text>
+            <Text style={{ ...s.colQty, ...s.thText }}>Qty</Text>
+            <Text style={{ ...s.colRate, ...s.thText }}>Rate</Text>
+            <Text style={{ ...s.colRate, ...s.thText }}>Discount per set</Text>
+            <Text style={{ ...s.colRate, ...s.thText }}>Rate after discount</Text>
+            <Text style={{ ...s.colAmt, ...s.thText }}>Line total</Text>
           </View>
 
           {/* ── Items Table Body ── */}
           {items.map((item) => (
             <View key={item.sno} style={s.tableRow}>
-              <Text style={colSnoStyle}>{item.sno}</Text>
-              <View style={colDescStyle}>
+              <Text style={s.colSno}>{item.sno}</Text>
+              <View style={s.colDesc}>
                 <Text style={{ fontSize: 8, fontFamily: 'Helvetica-Bold' }}>{item.name}</Text>
-                <View style={{ flexDirection: 'row' as const, gap: 4 }}>
-                  {item.discount && item.discount > 0 ? (
-                    <Text style={s.itemSubText}>
-                      {item.discountType === 'percent' ? (
-                        `[Disc: ${item.discount}% (-${rs(item.discountTotal || 0)})]`
-                      ) : (
-                        `[Disc: ${rs(item.discount)} x ${item.quantity} = -${rs(item.discountTotal || (item.discount * item.quantity))}]`
-                      )}
-                    </Text>
-                  ) : null}
-                </View>
               </View>
-              <Text style={colQtyStyle}>{item.quantity}</Text>
-              <Text style={colRateStyle}>{rs(item.rate)}</Text>
-              {showGstColumn ? (
-                <View style={colGstStyle}>
-                  {item.gstRate && item.gstRate > 0 ? (
-                    <>
-                      <Text style={{ fontSize: 7, textAlign: 'right' as const, fontFamily: 'Helvetica-Bold' }}>{item.gstRate}%</Text>
-                      <Text style={{ fontSize: 6.5, color: '#444', textAlign: 'right' as const, marginTop: 1 }}>{rs(item.gstAmount || 0)}</Text>
-                    </>
-                  ) : (
-                    <Text style={{ fontSize: 7, color: '#888', textAlign: 'right' as const }}>0%</Text>
-                  )}
-                </View>
-              ) : null}
-              <Text style={colAmtStyle}>{rs(item.amount)}</Text>
+              <Text style={s.colQty}>{item.quantity}</Text>
+              <Text style={s.colRate}>{rs(item.rate)}</Text>
+              <Text style={s.colRate}>{rs(item.discountPerSet)}</Text>
+              <Text style={s.colRate}>{rs(item.discountedRate)}</Text>
+              <Text style={s.colAmt}>{rs(item.amount)}</Text>
             </View>
           ))}
 
           {/* ── Totals ── */}
           <View style={s.totalsBlock}>
-            {items.map((item) => (
-              item.discountTotal && item.discountTotal > 0 ? (
-                <View key={`disc-${item.sno}`} style={s.totalRow}>
-                  <Text style={{ ...s.totalLabel, fontFamily: 'Helvetica-Oblique', fontSize: 8 }}>
-                    {item.name} Discount
-                  </Text>
-                  <Text style={s.totalValue}>(-) {rs(item.discountTotal)}</Text>
-                </View>
-              ) : null
-            ))}
-
             {orderDiscount && orderDiscount > 0 ? (
               <View style={s.totalRow}>
                 <Text style={s.totalLabel}>Order Discount</Text>
@@ -538,13 +486,6 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
               <View style={s.totalRow}>
                 <Text style={s.totalLabel}>Return Settlement Discount</Text>
                 <Text style={s.totalValue}>(-) {rs(returnDiscount)}</Text>
-              </View>
-            ) : null}
-
-            {(!orderDiscount && !returnDiscount && discount > 0) ? (
-              <View style={s.totalRow}>
-                <Text style={s.totalLabel}>Discount</Text>
-                <Text style={s.totalValue}>(-) {rs(discount)}</Text>
               </View>
             ) : null}
 

@@ -161,23 +161,20 @@ export class InvoiceService {
     const items: InvoiceItem[] = (order.items || []).map((item, idx) => {
       const quantity = item.quantity || 0;
       const rate = item.price_per_day || 0;
-      const lineTotal = rate * quantity;
-      
-      const discountTotal = (item.discount_type || 'flat') === 'percent'
-        ? lineTotal * ((item.discount || 0) / 100)
-        : (item.discount || 0) * quantity;
+      const discount = item.discount || 0;
+      const discountPerSet = Math.min(rate, item.discount_type === 'percent' ? rate * discount / 100 : discount);
+      const discountedRate = rate - discountPerSet;
 
       return {
         sno: idx + 1,
         name: this.getItemProductName(item),
         quantity,
         rate,
-        amount: lineTotal,
+        amount: discountedRate * quantity,
         gstRate: item.gst_percentage || 0,
         gstAmount: item.gst_amount || 0,
-        discount: item.discount || 0,
-        discountType: item.discount_type || 'flat',
-        discountTotal,
+        discountPerSet,
+        discountedRate,
       };
     });
 
@@ -197,8 +194,6 @@ export class InvoiceService {
     const paymentMode = depositPayment?.payment_mode?.toUpperCase() || undefined;
 
     // Granular calculations
-    const itemDiscountTotal = items.reduce((sum, item) => sum + (item.discountTotal || 0), 0);
-    const totalDiscount = (Number(order.discount) || 0) + itemDiscountTotal;
 
     // Parse discount and late fee splits from return history notes
     let returnDiscount = 0;
@@ -264,7 +259,6 @@ export class InvoiceService {
 
       subtotal: Number(order.subtotal) || 0,
       gstAmount: Number(order.gst_amount) || 0,
-      discount: totalDiscount,
       lateFee: Number(order.late_fee) || 0,
       damageCharges: Number(order.damage_charges_total) || 0,
       securityDeposit: 0,
@@ -274,7 +268,6 @@ export class InvoiceService {
       balanceDue,
 
       // New breakdowns
-      itemDiscountsTotal: itemDiscountTotal,
       orderDiscount,
       returnDiscount,
       initialLateFee,

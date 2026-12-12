@@ -269,8 +269,12 @@ test('invoice generation prints edited GSTIN and honors clearing in deposit/fina
     '@/services': { SettingsService: settings.SettingsService }, '@/repository': { orderRepository: { getStatusHistory: async () => ok([]) } },
     '@/lib/supabase/server': {}, './paymentService': { paymentService: { getPaymentsByOrder: async () => ok([]) } },
     './orderService': { orderService: { getOrderById: async () => ok({
-      id: 'order-1', store_id: 'store-a', invoice_number: 'MAZ-TEST-1', total_amount: 100, amount_paid: 100,
-      status: 'completed', items: [], store: { name: 'Mazhavil Dance Costumes', gstin: '32ABCDE1234F1Z5' },
+      id: 'order-1', store_id: 'store-a', invoice_number: 'MAZ-TEST-1', total_amount: 3080, amount_paid: 3080,
+      status: 'completed', items: [
+        { product_id: 'moh-18', quantity: 1, price_per_day: 530, discount: 30 },
+        { product_id: 'semi-29', quantity: 8, price_per_day: 530, discount: 230 },
+        { product_id: 'percent', quantity: 2, price_per_day: 100, discount_type: 'percent', discount: 10 },
+      ], store: { name: 'Mazhavil Dance Costumes', gstin: '32ABCDE1234F1Z5' },
       customer: { name: 'Test Customer', phone: '0000000000' }, start_date: '2026-09-01', end_date: '2026-09-01',
     }) } },
     '@/components/admin/orders/TallyInvoicePDF': pdfModule,
@@ -280,6 +284,9 @@ test('invoice generation prints edited GSTIN and honors clearing in deposit/fina
     for (const type of ['deposit', 'final']) {
       const result = await invoiceService.generateInvoice('order-1', type);
       assert.equal(result.buffer.subarray(0, 4).toString(), '%PDF');
+      assert.deepEqual(captured.at(-1).items.map(
+        ({ discountPerSet, discountedRate, amount }) => [discountPerSet, discountedRate, amount]
+      ), [[30, 500, 500], [230, 300, 2400], [10, 90, 180]]);
       assert.equal(captured.at(-1).companyGstin, value || undefined);
     }
   }
