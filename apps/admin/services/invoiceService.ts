@@ -178,6 +178,16 @@ export class InvoiceService {
       };
     });
 
+    // Sum the displayed line amounts in paise so the footer reconciles to the printed rows.
+    let grossPaise = 0;
+    let netPaise = 0;
+    let totalQuantity = 0;
+    for (const item of items) {
+      totalQuantity += item.quantity;
+      grossPaise += Math.round(item.rate * item.quantity * 100);
+      netPaise += Math.round(item.amount * 100);
+    }
+
     // Payment calculations
     const totalPaid = payments
       .filter((p) => p.payment_type !== 'refund')
@@ -256,6 +266,12 @@ export class InvoiceService {
       eventDate: order.event_date ? this.fmtDate(order.event_date) : null,
 
       items,
+      itemTotals: {
+        quantity: totalQuantity,
+        gross: grossPaise / 100,
+        discount: (grossPaise - netPaise) / 100,
+        net: netPaise / 100,
+      },
 
       subtotal: Number(order.subtotal) || 0,
       gstAmount: Number(order.gst_amount) || 0,

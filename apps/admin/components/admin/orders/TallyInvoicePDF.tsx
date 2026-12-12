@@ -68,6 +68,7 @@ export interface TallyInvoiceProps {
   eventDate?: string | null;
 
   items: InvoiceItem[];
+  itemTotals: { quantity: number; gross: number; discount: number; net: number };
 
   subtotal: number;
   gstAmount: number;
@@ -382,7 +383,7 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
     invoiceNumber, invoiceDate, invoiceType, orderId, paymentMode,
     buyerName, buyerPhone, buyerAltPhone, buyerEmail, buyerAddress,
     rentalStart, rentalEnd, eventDate,
-    items,
+    items, itemTotals,
     lateFee, damageCharges, securityDeposit,
     totalAmount, totalPaid, advancePaid, balanceDue,
     orderDiscount, returnDiscount,
@@ -472,6 +473,16 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
               <Text style={s.colAmt}>{rs(item.amount)}</Text>
             </View>
           ))}
+
+          <View wrap={false} style={s.totalRowGrand}>
+            <Text style={{ ...s.colDesc, width: '34%', fontFamily: 'Helvetica-Bold' }}>Item totals</Text>
+            <Text style={s.colQty}>{itemTotals.quantity}</Text>
+            <Text style={s.colRate}>Rate total{'\n'}{rs(itemTotals.gross)}</Text>
+            <Text style={s.colRate}>Discount total{'\n'}{rs(itemTotals.discount)}</Text>
+            <Text style={{ ...s.colAmt, width: '32%', fontFamily: 'Helvetica-Bold' }}>
+              Total after item discounts{'\n'}{rs(itemTotals.net)}
+            </Text>
+          </View>
 
           {/* ── Totals ── */}
           <View style={s.totalsBlock}>

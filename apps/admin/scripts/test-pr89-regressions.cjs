@@ -287,6 +287,7 @@ test('invoice generation prints edited GSTIN and honors clearing in deposit/fina
       assert.deepEqual(captured.at(-1).items.map(
         ({ discountPerSet, discountedRate, amount }) => [discountPerSet, discountedRate, amount]
       ), [[30, 500, 500], [230, 300, 2400], [10, 90, 180]]);
+      assert.deepEqual(captured.at(-1).itemTotals, { quantity: 11, gross: 4970, discount: 1890, net: 3080 });
       assert.equal(captured.at(-1).companyGstin, value || undefined);
     }
   }
