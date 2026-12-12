@@ -7,6 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 # Recent Updates
 
 ## Invoice item discounts
+- Keep each PDF item and totals row together across printed page breaks. Let the table flow across pages.
 - Deposit and final invoice PDFs show the discount per set, rate after discount and net line total for each item. The footer totals the quantity, original amount, item discounts and net line amounts across all rows. Order and return settlement discounts appear in the totals block.
 
 ## November 14, 2026 - Restore manual return late fees

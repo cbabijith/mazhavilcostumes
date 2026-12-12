@@ -449,7 +449,7 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
           </View>
 
           {/* ── Items Table Header ── */}
-          <View style={s.tableHeader}>
+          <View wrap={false} style={s.tableHeader}>
             <Text style={{ ...s.colSno, ...s.thText }}>S.No</Text>
             <Text style={{ ...s.colDesc, ...s.thText }}>Description of Goods</Text>
             <Text style={{ ...s.colQty, ...s.thText }}>Qty</Text>
@@ -461,7 +461,7 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
 
           {/* ── Items Table Body ── */}
           {items.map((item) => (
-            <View key={item.sno} style={s.tableRow}>
+            <View key={item.sno} wrap={false} style={s.tableRow}>
               <Text style={s.colSno}>{item.sno}</Text>
               <View style={s.colDesc}>
                 <Text style={{ fontSize: 8, fontFamily: 'Helvetica-Bold' }}>{item.name}</Text>
@@ -487,35 +487,35 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
           {/* ── Totals ── */}
           <View style={s.totalsBlock}>
             {orderDiscount && orderDiscount > 0 ? (
-              <View style={s.totalRow}>
+              <View wrap={false} style={s.totalRow}>
                 <Text style={s.totalLabel}>Order Discount</Text>
                 <Text style={s.totalValue}>(-) {rs(orderDiscount)}</Text>
               </View>
             ) : null}
 
             {returnDiscount && returnDiscount > 0 ? (
-              <View style={s.totalRow}>
+              <View wrap={false} style={s.totalRow}>
                 <Text style={s.totalLabel}>Return Settlement Discount</Text>
                 <Text style={s.totalValue}>(-) {rs(returnDiscount)}</Text>
               </View>
             ) : null}
 
             {initialLateFee && initialLateFee > 0 ? (
-              <View style={s.totalRow}>
+              <View wrap={false} style={s.totalRow}>
                 <Text style={s.totalLabel}>Initial Late Fee</Text>
                 <Text style={s.totalValue}>{rs(initialLateFee)}</Text>
               </View>
             ) : null}
 
             {additionalLateFee && additionalLateFee > 0 ? (
-              <View style={s.totalRow}>
+              <View wrap={false} style={s.totalRow}>
                 <Text style={s.totalLabel}>Return Late Fee</Text>
                 <Text style={s.totalValue}>{rs(additionalLateFee)}</Text>
               </View>
             ) : null}
 
             {(!initialLateFee && !additionalLateFee && lateFee > 0) ? (
-              <View style={s.totalRow}>
+              <View wrap={false} style={s.totalRow}>
                 <Text style={s.totalLabel}>Late Fee</Text>
                 <Text style={s.totalValue}>{rs(lateFee)}</Text>
               </View>
@@ -523,27 +523,27 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
 
             {damageChargesBreakdown && damageChargesBreakdown.length > 0 ? (
               damageChargesBreakdown.map((dmg, idx) => (
-                <View key={`dmg-${idx}`} style={s.totalRow}>
+                <View key={`dmg-${idx}`} wrap={false} style={s.totalRow}>
                   <Text style={{ ...s.totalLabel, fontFamily: 'Helvetica-Oblique', fontSize: 8 }}>Damage Fee: {dmg.productName}</Text>
                   <Text style={s.totalValue}>{rs(dmg.charges)}</Text>
                 </View>
               ))
             ) : (damageCharges > 0 ? (
-              <View style={s.totalRow}>
+              <View wrap={false} style={s.totalRow}>
                 <Text style={s.totalLabel}>Damage Charges</Text>
                 <Text style={s.totalValue}>{rs(damageCharges)}</Text>
               </View>
             ) : null)}
 
             {securityDeposit > 0 ? (
-              <View style={s.totalRow}>
+              <View wrap={false} style={s.totalRow}>
                 <Text style={s.totalLabel}>Security Deposit</Text>
                 <Text style={s.totalValue}>{rs(securityDeposit)}</Text>
               </View>
             ) : null}
 
             {/* Grand Total */}
-            <View style={s.totalRowGrand}>
+            <View wrap={false} style={s.totalRowGrand}>
               <Text style={s.totalLabelBold}>Total</Text>
               <Text style={s.totalValueBold}>{rs(totalAmount)}</Text>
             </View>
@@ -563,7 +563,7 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
                 
                 const label = `${dateStr} | ${payment.payment_type?.toUpperCase() === 'DEPOSIT' || payment.payment_type?.toUpperCase() === 'ADVANCE' ? 'Advance Paid' : 'Payment Collected'} (${payment.payment_mode})`;
                 return (
-                  <View key={payment.id || idx} style={s.totalRow}>
+                  <View key={payment.id || idx} wrap={false} style={s.totalRow}>
                     <Text style={{ ...s.totalLabel, fontSize: 8, color: '#444' }}>{label}</Text>
                     <Text style={{ ...s.totalValue, fontSize: 8, color: '#444' }}>(-) {rs(payment.amount)}</Text>
                   </View>
@@ -572,7 +572,7 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
             ) : (
               <>
                 {advancePaid && advancePaid > 0 ? (
-                  <View style={s.totalRow}>
+                  <View wrap={false} style={s.totalRow}>
                     <Text style={s.totalLabel}>Advance Paid</Text>
                     <Text style={s.totalValue}>(-) {rs(advancePaid)}</Text>
                   </View>
@@ -581,7 +581,7 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
                   const otherPaid = totalPaid - (advancePaid || 0);
                   if (otherPaid > 0) {
                     return (
-                      <View style={s.totalRow}>
+                      <View wrap={false} style={s.totalRow}>
                         <Text style={s.totalLabel}>Additional Paid</Text>
                         <Text style={s.totalValue}>(-) {rs(otherPaid)}</Text>
                       </View>
@@ -593,7 +593,7 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
             )}
 
             {invoiceType === 'final' && balanceDue > 0 ? (
-              <View style={s.totalRowGrand}>
+              <View wrap={false} style={s.totalRowGrand}>
                 <Text style={s.totalLabelBold}>Balance Due</Text>
                 <Text style={s.totalValueRed}>{rs(balanceDue)}</Text>
               </View>
