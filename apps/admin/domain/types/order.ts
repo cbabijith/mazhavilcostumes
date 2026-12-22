@@ -6,6 +6,16 @@
  * @module domain/types/order
  */
 
+/** Cap a line or order discount at its rental amount. Flat line discounts apply per unit. */
+export function rentalDiscount(amount: number, value = 0, type = 'flat', quantity = 1): number {
+  return Math.min(amount, type === 'percent' ? amount * (value / 100) : value * quantity);
+}
+
+/** Add saved fees once, after rental discounts and inclusive GST. Preserve fee-free precision. */
+export function rentalTotalWithFees(rent: number, damage: number, late: number): number {
+  return damage || late ? (Math.round(rent * 100) + Math.round(damage * 100) + Math.round(late * 100)) / 100 : rent;
+}
+
 // Order Status Enum
 export enum OrderStatus {
   PENDING = 'pending',

@@ -68,7 +68,14 @@ extension _OrderFormCalculation on _OrderFormViewState {
     _update(() {
       _subtotal = subtotal;
       _gstAmount = gstAmount;
-      _totalAmount = afterAllDiscounts;
+      _discountedRent = afterAllDiscounts;
+      // Return charges are separate from rental discounts and inclusive GST.
+      _totalAmount = _damageCharges == 0 && _lateFee == 0
+          ? _discountedRent
+          : ((_discountedRent * 100).round() +
+                    (_damageCharges * 100).round() +
+                    (_lateFee * 100).round()) /
+                100;
     });
   }
 

@@ -92,6 +92,9 @@ class _OrderFormViewState extends ConsumerState<OrderFormView> {
   int _rentalDays = 1;
   double _subtotal = 0.0;
   double _gstAmount = 0.0;
+  double _discountedRent = 0.0;
+  double _damageCharges = 0.0;
+  double _lateFee = 0.0;
   double _totalAmount = 0.0;
 
   // Parity with website settings and discount types
@@ -127,6 +130,8 @@ class _OrderFormViewState extends ConsumerState<OrderFormView> {
     });
 
     if (widget.order != null) {
+      _damageCharges = widget.order!.damageChargesTotal;
+      _lateFee = widget.order!.lateFee;
       _selectedCustomerId = widget.order!.customerId;
       _selectedCustomerName = widget.order!.customer?.name ?? 'Linked Customer';
       _phoneSearchController.text = widget.order!.customer?.phone ?? '';
@@ -190,6 +195,8 @@ class _OrderFormViewState extends ConsumerState<OrderFormView> {
 
       if (mounted) {
         setState(() {
+          _damageCharges = fullOrder.damageChargesTotal;
+          _lateFee = fullOrder.lateFee;
           _selectedCustomerId = fullOrder.customerId;
           _selectedCustomerName = fullOrder.customer?.name ?? 'Linked Customer';
           _phoneSearchController.text = fullOrder.customer?.phone ?? '';

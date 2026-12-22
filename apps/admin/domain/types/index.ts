@@ -187,6 +187,8 @@ export type {
 } from './order';
 
 export {
+  rentalDiscount,
+  rentalTotalWithFees,
   OrderStatus,
   PaymentStatus,
   ConditionRating,

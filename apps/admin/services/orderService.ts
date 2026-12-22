@@ -23,7 +23,7 @@ import { orderRepository, cleaningRepository, paymentRepository } from '@/reposi
 import { settingsService } from './settingsService';
 import { damageAssessmentService } from './damageAssessmentService';
 import { dashboardService } from './dashboardService';
-import { CleaningPriority, CleaningStatus, DamageDecision } from '@/domain';
+import { CleaningPriority, CleaningStatus, DamageDecision, rentalDiscount, rentalTotalWithFees } from '@/domain';
 import { PaymentType, PaymentMode } from '@/domain/types/payment';
 
 /** True if `v` is a valid PaymentMode string value. */
@@ -790,6 +790,28 @@ export class OrderService {
           }
         }
       }
+    }
+
+    // Older edit forms send rent alone, newer forms include fees. Rebuild from
+    // the edited lines instead of adding charges to an ambiguous client total.
+    const saved = existingOrder.data;
+    const damage = Number(data.damage_charges_total ?? saved.damage_charges_total ?? 0);
+    const late = Number(data.late_fee ?? saved.late_fee ?? 0);
+    if (data.items?.length && data.total_amount !== undefined && (damage || late)) {
+      const start = Date.parse((data.start_date ?? saved.start_date).slice(0, 10));
+      const end = Date.parse((data.end_date ?? saved.end_date).slice(0, 10));
+      // Inclusive rental days, with the first three days covered by the base price.
+      const multiplier = Math.max(1, (end - start) / 86_400_000 - 1);
+      let subtotal = 0;
+      let discounts = 0;
+      for (const item of data.items) {
+        const line = item.price_per_day * item.quantity * multiplier;
+        subtotal += line;
+        discounts += rentalDiscount(line, item.discount, item.discount_type, item.quantity);
+      }
+      const rent = subtotal - discounts;
+      const discount = rentalDiscount(rent, data.discount ?? saved.discount ?? 0, data.discount_type ?? saved.discount_type);
+      data = { ...data, total_amount: rentalTotalWithFees(rent - discount, damage, late) };
     }
 
     // Defensive: never forward an empty items array to the repository.

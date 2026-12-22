@@ -112,6 +112,7 @@ function setupOrders(overrides = {}, payments = []) {
     '@/repository': { orderRepository: repository, paymentRepository, cleaningRepository: {
       create: async (record) => ok(record),
       findMany: async () => ok([]),
+      findByOrderAndProduct: async () => ok(null),
       findScheduledByOrderAndProduct: async () => ok(null),
     } },
     '@/domain': domain, '@/domain/types/order': domain, '@/domain/types/payment': domain,
@@ -127,6 +128,52 @@ function setupOrders(overrides = {}, payments = []) {
   Object.assign(orderModule, load('services/orderService.ts', dependencies));
   return { ...paymentModule, ...orderModule, repository, paymentRepository, history };
 }
+
+test('edit preview and repeated saves preserve return charges outside discounts and GST', async () => {
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const stub = () => null;
+  const { default: Form } = load('components/admin/OrderForm.tsx', {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    'next/navigation': { useRouter: stub }, 'next/dynamic': () => stub,
+    '@tanstack/react-query': { useQueryClient: stub }, 'date-fns': require('date-fns'),
+    'lucide-react': new Proxy({}, { get: () => stub }),
+    '@/components/ui/button': { Button: stub }, '@/components/ui/input': { Input: stub },
+    '@/components/ui/select': new Proxy({}, { get: () => stub }),
+    '@/hooks': new Proxy({}, { get: () => () => ({ data: { success: true, data: true } }) }),
+    '@/stores': { useAppSelectors: new Proxy({}, { get: () => stub }) },
+    '@/lib/shared-utils': { formatCurrency: n => 'INR ' + n.toFixed(2) },
+    '@/domain/types/order': domain, '@/domain': domain,
+  });
+  for (const [damage, late, expected] of [[1775, 0, 198825], [0, 125.5, 197175.5],
+    [1775, 125.5, 198950.5], [0, 0, 197050]]) {
+    const item = { product_id: 'product-1', quantity: 2, price_per_day: 106775, discount: 8250,
+      product: { id: 'product-1', name: 'Sample', category: { gst_percentage: 5 } } };
+    const order = { id: 'order-1', status: 'partial', start_date: '2026-09-01', end_date: '2026-09-03',
+      items: [item], damage_charges_total: damage, late_fee: late };
+    const html = renderToStaticMarkup(React.createElement(Form, { initialData: order }));
+    assert.ok(html.includes('INR ' + expected.toFixed(2)));
+    assert.equal(html.includes('Damage Charges'), damage > 0);
+    assert.equal(html.includes('Late Fee'), late > 0);
+    assert.ok(html.includes('INR 9383.33'), 'GST stays on discounted rent');
+    const { orderService } = setupOrders(order);
+    for (const total_amount of [197050, expected, expected]) {
+      const result = await orderService.updateOrder(order.id, { items: [item], total_amount });
+      assert.equal(result.data.total_amount, expected);
+      assert.equal(result.data.damage_charges_total, damage);
+      assert.equal(result.data.late_fee, late);
+    }
+  }
+});
+
+test('editing dates and percentage discounts only reprices rent', async () => {
+  const { orderService } = setupOrders({ damage_charges_total: 20, late_fee: 5 });
+  const result = await orderService.updateOrder('order-1', {
+    end_date: '2026-09-04', discount: 10, discount_type: 'percent', total_amount: 324,
+    items: [{ product_id: 'product-1', quantity: 2, price_per_day: 100, discount: 10, discount_type: 'percent' }],
+  });
+  assert.equal(result.data.total_amount, 349);
+});
 
 test('returns reconcile the ledger and await completion before returning', async (t) => {
   for (const [name, overrides, ledger, expected] of [

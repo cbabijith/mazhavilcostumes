@@ -247,7 +247,7 @@ extension _OrderFormTotalsSection on _OrderFormViewState {
                           ),
                         ),
                         Text(
-                          '₹${(_totalAmount - _gstAmount).toStringAsFixed(2)}',
+                          '₹${(_discountedRent - _gstAmount).toStringAsFixed(2)}',
                           style: TextStyle(
                             fontSize: Responsive.sp(AppSizes.fontSmall),
                             fontWeight: FontWeight.w500,
@@ -293,6 +293,46 @@ extension _OrderFormTotalsSection on _OrderFormViewState {
               ),
             ),
           ],
+          for (final fee in [
+            (AppStrings.damageFee, _damageCharges),
+            (AppStrings.lateFee, _lateFee),
+          ])
+            if (fee.$2 > 0)
+              Padding(
+                padding: Responsive.only(top: AppSizes.spacingSmall),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        fee.$1,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.secondaryText,
+                          fontSize: Responsive.sp(AppSizes.fontMedium),
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '₹${fee.$2.toStringAsFixed(2)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.text,
+                              fontSize: Responsive.sp(AppSizes.fontMedium),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           // Grand Total
           Padding(
             padding: Responsive.only(top: AppSizes.spacingMedium),

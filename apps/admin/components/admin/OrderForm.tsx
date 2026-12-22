@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCustomers, useProducts, useCreateOrder, useUpdateOrder, useCreateCustomer, useIsGSTEnabled, useCheckOrderAvailability, useLookupProductByBarcode } from "@/hooks";
 import { useAppStore, useAppSelectors } from "@/stores";
 import { formatCurrency } from "@/lib/shared-utils";
+import { rentalDiscount, rentalTotalWithFees } from "@/domain";
 import { PaymentMethod, OrderStatus } from "@/domain/types/order";
 import dynamic from 'next/dynamic';
 
@@ -157,6 +158,9 @@ export default function OrderForm({ initialData }: OrderFormProps) {
     return start < today;
   }, [startDate]);
 
+  const damageCharges = Number(initialData?.damage_charges_total ?? 0);
+  const lateFee = Number(initialData?.late_fee ?? 0);
+
   // Cart Calculations — with per-item discounts + order discount + GST-inclusive breakdown
   const cartTotals = useMemo(() => {
     let subtotal = 0;
@@ -171,10 +175,7 @@ export default function OrderForm({ initialData }: OrderFormProps) {
       const price = parseFloat(item.price_per_day as any);
       const priceVal = isNaN(price) ? 0 : price;
       const lineTotal = priceVal * item.quantity * pricingMultiplier;
-      const itemDisc = item.discount_type === 'percent'
-        ? lineTotal * (item.discount / 100)
-        : (item.discount || 0) * item.quantity;
-      const effectiveDisc = Math.min(itemDisc, lineTotal);
+      const effectiveDisc = rentalDiscount(lineTotal, item.discount || 0, item.discount_type, item.quantity);
       subtotal += lineTotal;
       itemDiscountTotal += effectiveDisc;
 
@@ -210,10 +211,7 @@ export default function OrderForm({ initialData }: OrderFormProps) {
     const afterItemDiscount = subtotal - itemDiscountTotal;
 
     // Order-level discount applied AFTER item discounts
-    const orderDiscAmt = orderDiscountType === 'percent'
-      ? afterItemDiscount * (orderDiscount / 100)
-      : (orderDiscount || 0);
-    const effectiveOrderDiscount = Math.min(orderDiscAmt, afterItemDiscount); // can't exceed
+    const effectiveOrderDiscount = rentalDiscount(afterItemDiscount, orderDiscount || 0, orderDiscountType);
 
     // When there's an order-level discount, proportionally reduce GST
     const afterAllDiscounts = afterItemDiscount - effectiveOrderDiscount;
@@ -226,8 +224,7 @@ export default function OrderForm({ initialData }: OrderFormProps) {
       baseAmount = afterAllDiscounts - gstAmount;
     }
 
-    // Grand total = afterAllDiscounts (GST is WITHIN, not added on top)
-    const grandTotal = afterAllDiscounts;
+    const grandTotal = rentalTotalWithFees(afterAllDiscounts, damageCharges, lateFee);
 
     return {
       subtotal,
@@ -239,7 +236,7 @@ export default function OrderForm({ initialData }: OrderFormProps) {
       grandTotal,
       itemGstBreakdown,
     };
-  }, [cartItems, isGstEnabled, orderDiscount, orderDiscountType, pricingMultiplier]);
+  }, [cartItems, isGstEnabled, orderDiscount, orderDiscountType, pricingMultiplier, damageCharges, lateFee]);
 
   // Payment validation
   const advanceExceedsTotal = advanceAmount > 0 && advanceAmount > cartTotals.grandTotal;
@@ -1469,6 +1466,18 @@ export default function OrderForm({ initialData }: OrderFormProps) {
                 </div>
               )}
 
+              {damageCharges > 0 && (
+                <div className="flex justify-between text-sm text-slate-600">
+                  <span>Damage Charges</span>
+                  <span className="font-medium">{formatCurrency(damageCharges)}</span>
+                </div>
+              )}
+              {lateFee > 0 && (
+                <div className="flex justify-between text-sm text-slate-600">
+                  <span>Late Fee</span>
+                  <span className="font-medium">{formatCurrency(lateFee)}</span>
+                </div>
+              )}
               <div className="flex justify-between items-end pt-3 border-t border-slate-200">
                 <div>
                   <div className="text-base font-semibold text-slate-900">Grand Total</div>
