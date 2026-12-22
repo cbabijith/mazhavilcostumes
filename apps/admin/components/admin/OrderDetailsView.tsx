@@ -126,15 +126,20 @@ export default function OrderDetailsView({ orderId }: { orderId: string }) {
   const { data: paymentsResponse, isLoading: isLoadingPayments } = useOrderPayments(orderId);
   const payments = paymentsResponse || [];
 
-  // FLAGGED orders (damage pending assessment) may still have items out with
-  // the customer — the remaining items must be returnable too.
-  const isReturnable = order?.status === OrderStatus.IN_USE || order?.status === OrderStatus.ONGOING || order?.status === OrderStatus.PARTIAL || order?.status === OrderStatus.FLAGGED;
   const isFinalized = order?.status === OrderStatus.COMPLETED || order?.status === OrderStatus.CANCELLED;
 
   // An item counts as fully returned only when every unit is back — is_returned
   // alone is unreliable for rows written before the partial-return fix.
   const isItemFullyReturned = (item: { quantity: number; returned_quantity?: number | null }) =>
     (item.returned_quantity || 0) >= item.quantity;
+
+  // A flagged order can have damage to assess even after every unit is back.
+  // Use saved quantities so selecting the last unit doesn't hide the submit button.
+  const pendingReturnItems = order?.items?.filter(i => !isItemFullyReturned(i)) || [];
+  const isReturnable = pendingReturnItems.length > 0 && (
+    order?.status === OrderStatus.IN_USE || order?.status === OrderStatus.ONGOING ||
+    order?.status === OrderStatus.PARTIAL || order?.status === OrderStatus.FLAGGED
+  );
 
   // Signature to detect when order items actually change (not just order refetch)
   const itemsSignature = order?.items?.map(i => `${i.id}:${i.condition_rating}:${i.is_returned}:${i.returned_quantity || 0}`).join('|') || '';
@@ -453,7 +458,7 @@ export default function OrderDetailsView({ orderId }: { orderId: string }) {
   };
 
   const handleCollectPayment = async () => {
-    if (lateFeeError || (isReturnable && lateFee > 0)) {
+    if (isReturnable && (lateFeeError || lateFee > 0)) {
       showError("Save Return First", lateFeeError || "Save the return to apply the extra late fee, then collect payment.");
       return;
     }
@@ -516,7 +521,7 @@ export default function OrderDetailsView({ orderId }: { orderId: string }) {
   };
 
   const submitReturn = () => {
-    if (!order || isReturning) return;
+    if (!order || !isReturnable || isReturning) return;
     if (lateFeeError) {
       showError("Invalid Late Fee", lateFeeError);
       return;
@@ -583,9 +588,7 @@ export default function OrderDetailsView({ orderId }: { orderId: string }) {
       return;
     }
 
-    // Only items still out with the customer need a decision — items already
-    // fully returned in an earlier partial return keep their saved assessment.
-    const outstanding = (order.items || []).filter(item => !isItemFullyReturned(item));
+    const outstanding = pendingReturnItems;
 
     // Bulletproof validation check across all outstanding items
     const unmarked = outstanding.filter(item => {
@@ -677,8 +680,6 @@ export default function OrderDetailsView({ orderId }: { orderId: string }) {
   const totalItemQuantity = order.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) || 0;
   const paymentStatusLabel = order.payment_status === PaymentStatus.PAID ? 'Paid' : order.payment_status === PaymentStatus.PARTIAL ? 'Partial Payment' : order.payment_status;
 
-  // Items still out with the customer (partially returned order)
-  const pendingReturnItems = order.items?.filter(i => !isItemFullyReturned(i)) || [];
   // Items the staff has marked "Not Returned" in the current checklist session
   const pendingMarkedCount = pendingReturnItems.filter(i => returnItems[i.id]?.status === 'missing').length;
   // Units that will STILL be out after this return is saved — counts both
@@ -2294,7 +2295,7 @@ export default function OrderDetailsView({ orderId }: { orderId: string }) {
       </Modal>
 
       {/* Return Confirmation Modal */}
-      <Modal open={isReturnConfirmOpen} onClose={() => setIsReturnConfirmOpen(false)} title="Confirm Return">
+      <Modal open={isReturnable && isReturnConfirmOpen} onClose={() => setIsReturnConfirmOpen(false)} title="Confirm Return">
         <div className="p-6 space-y-5">
           <p className="text-sm text-slate-600">Please review the return summary before confirming.</p>
 

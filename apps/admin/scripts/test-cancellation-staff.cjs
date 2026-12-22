@@ -67,7 +67,7 @@ test('shared order list renders Cancel Order for active rentals and hides it for
   }
 });
 
-test('staff order details show late fees on returnable orders, including fully paid rentals', () => {
+test('order details keep returns and late fees available until the final unit is saved', () => {
   let currentOrder = baseOrder;
   const hooks = {
     useOrder: () => ({ data: { success: true, data: currentOrder }, isLoading: false }),
@@ -88,18 +88,35 @@ test('staff order details show late fees on returnable orders, including fully p
     '@/components/admin/Modal': () => null,
     '@/components/admin/orders': { OrderCancelModal: () => null },
     '@/domain/types/order': orderTypes, '@/domain/types/payment': paymentTypes,
-    'next/dynamic': () => () => null,
+    // Verify the panel is mounted. Its own role checks still control access.
+    'next/dynamic': () => ({ order }) => order ? 'DamageAssessmentPanel' : null,
   });
+  const item = { id: 'item-1', quantity: 2, returned_quantity: 0 };
   for (const status of ['ongoing', 'in_use', 'partial', 'flagged', 'delivered', 'returned', 'completed', 'cancelled']) {
-    currentOrder = { ...baseOrder, status };
+    currentOrder = { ...baseOrder, status, items: [item] };
     const html = renderToStaticMarkup(React.createElement(Details, { orderId: baseOrder.id }));
     if (['ongoing', 'in_use', 'delivered'].includes(status)) assert.match(html, /Cancel Order/);
     const returnable = ['ongoing', 'in_use', 'partial', 'flagged'].includes(status);
+    assert.equal(/Complete Return Process|Save Partial Return/.test(html), returnable, status);
     assert.equal(html.includes('Extra Late Fee'), returnable, status);
     assert.equal(html.includes('id="return-extra-late-fee"'), returnable, status);
     if (returnable) {
       assert.match(html, /for="return-extra-late-fee"/);
       assert.match(html, /min="0" step="0.01"/);
+    }
+  }
+
+  const saved = { ...item, returned_quantity: 2, condition_rating: 'damaged', damaged_quantity: 1 };
+  for (const status of ['ongoing', 'in_use', 'partial', 'flagged']) {
+    for (const remaining of [true, false]) {
+      // Legacy flags may say returned even when a unit is still out.
+      const last = { ...item, id: 'item-2', returned_quantity: remaining ? 1 : 2, is_returned: true };
+      currentOrder = { ...baseOrder, status, items: [saved, last], amount_paid: 0, payment_status: 'pending' };
+      const html = renderToStaticMarkup(React.createElement(Details, { orderId: baseOrder.id }));
+      assert.equal(/Complete Return Process|Save Partial Return/.test(html), remaining, status);
+      assert.equal(html.includes('Extra Late Fee'), remaining, status);
+      assert.equal(html.includes('DamageAssessmentPanel'), !remaining, status);
+      assert.match(html, /Collect Payment/);
     }
   }
 });
