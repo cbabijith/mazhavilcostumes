@@ -604,39 +604,41 @@ export function TallyInvoicePDF(props: TallyInvoiceProps) {
           {/* Push everything below to the bottom */}
           <View style={s.spacer} />
 
-          {/* ── Amount in Words ── */}
-          <View style={s.wordsRow}>
-            <View style={{ flexDirection: 'row' as const, justifyContent: 'space-between' as const }}>
-              <Text style={s.wordsLabel}>Amount Chargeable (in words)</Text>
-              <Text style={s.eoe}>E. & O.E</Text>
+          {/* Keep the closing rows together so a partial footer cannot compress the totals. */}
+          <View wrap={false}>
+            {/* ── Amount in Words ── */}
+            <View style={s.wordsRow}>
+              <View style={{ flexDirection: 'row' as const, justifyContent: 'space-between' as const }}>
+                <Text style={s.wordsLabel}>Amount Chargeable (in words)</Text>
+                <Text style={s.eoe}>E. & O.E</Text>
+              </View>
+              <Text style={s.wordsText}>{numberToWords(totalAmount)}</Text>
             </View>
-            <Text style={s.wordsText}>{numberToWords(totalAmount)}</Text>
-          </View>
 
-          {/* ── Footer ── */}
-          <View style={s.footerRow}>
-            <View style={s.termsCol}>
-              <Text style={s.footerLabel}>Terms & Conditions</Text>
-              <Text style={s.footerTerms}>1) Rent will be charged on daily basis.</Text>
-              <Text style={s.footerTerms}>2) Damages / shortages will be charged extra.</Text>
-              <Text style={s.footerTerms}>3) Advance paid will not be refunded on cancellation of order.</Text>
-              <Text style={s.footerTerms}>4) While taking delivery of goods security deposits and copy of ID card is mandatory.</Text>
-              
-              {termsAndConditions ? (
-                <View style={{ marginTop: 4 }}>
-                  <Text style={s.footerTerms}>{termsAndConditions}</Text>
+            {/* ── Footer ── */}
+            <View style={s.footerRow}>
+              <View style={s.termsCol}>
+                <Text style={s.footerLabel}>Terms & Conditions</Text>
+                <Text style={s.footerTerms}>1) Rent will be charged on daily basis.</Text>
+                <Text style={s.footerTerms}>2) Damages / shortages will be charged extra.</Text>
+                <Text style={s.footerTerms}>3) Advance paid will not be refunded on cancellation of order.</Text>
+                <Text style={s.footerTerms}>4) While taking delivery of goods security deposits and copy of ID card is mandatory.</Text>
+              </View>
+              <View style={s.signatureCol}>
+                <Text style={s.forCompany}>for {companyName}</Text>
+                <View style={{ height: 25 }} />
+                <View>
+                  <Text style={s.authSignatory}>{authorizedSignature || ''}</Text>
+                  <Text style={s.authSignatory}>Authorized Signatory</Text>
                 </View>
-              ) : null}
-            </View>
-            <View style={s.signatureCol}>
-              <Text style={s.forCompany}>for {companyName}</Text>
-              <View style={{ height: 25 }} />
-              <View>
-                <Text style={s.authSignatory}>{authorizedSignature || ''}</Text>
-                <Text style={s.authSignatory}>Authorized Signatory</Text>
               </View>
             </View>
           </View>
+
+          {/* Custom terms can span more than one page. */}
+          {termsAndConditions ? (
+            <Text style={{ ...s.footerTerms, padding: 6, borderTop: THIN }}>{termsAndConditions}</Text>
+          ) : null}
         </View>
       </Page>
     </Document>
